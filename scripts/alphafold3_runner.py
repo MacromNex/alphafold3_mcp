@@ -133,10 +133,15 @@ def _run_command(
     run_env["XLA_FLAGS"] = "--xla_gpu_enable_triton_gemm=false"
     # Ensure Python output is unbuffered for real-time logging
     run_env["PYTHONUNBUFFERED"] = "1"
-    # Add AF3 src to PYTHONPATH so 'alphafold3' package is importable
-    af3_src = str(_get_af3_path() / "src")
-    existing = run_env.get("PYTHONPATH", "")
-    run_env["PYTHONPATH"] = f"{af3_src}:{existing}" if existing else af3_src
+    # Add AF3 src to PYTHONPATH so 'alphafold3' package is importable -- but
+    # only when that tree carries its compiled extensions. src/ holds cpp.cc,
+    # not the built cpp*.so, so putting it first shadows a pip-installed
+    # alphafold3 and every run dies on `from alphafold3.cpp import cif_dict`.
+    af3_src_dir = _get_af3_path() / "src"
+    if list(af3_src_dir.glob("alphafold3/cpp*.so")):
+        af3_src = str(af3_src_dir)
+        existing = run_env.get("PYTHONPATH", "")
+        run_env["PYTHONPATH"] = f"{af3_src}:{existing}" if existing else af3_src
 
     if env:
         run_env.update(env)
